@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080311">
+<title>Neon Heartbeat</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080311}body{font-family:system-ui,-apple-system,sans-serif}canvas{display:block;width:100vw;height:100vh}#caption{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));text-align:center;color:#9d80b8;font-size:11px;letter-spacing:1.8px;opacity:.7;pointer-events:none}#startScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(55,8,55,.22),rgba(8,3,17,.76));z-index:5}#startBtn{border:1px solid rgba(255,110,190,.85);border-radius:999px;padding:17px 34px;background:linear-gradient(135deg,#ff287d,#a50066);color:white;font-size:17px;font-weight:800;letter-spacing:2px;box-shadow:0 0 18px #ff287d,0 0 48px rgba(255,40,125,.55);text-shadow:0 1px 4px #7a003d;cursor:pointer;-webkit-tap-highlight-color:transparent}#startBtn:active{transform:scale(.96)}#startScreen.hidden{display:none}
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas><div id="startScreen"><button id="startBtn" type="button">♥ BẮT ĐẦU ♥</button></div><div id="caption">NEON HEARTBEAT</div>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('screen');
+const ctx=canvas.getContext('2d',{alpha:false});
+let w=0,h=0,dpr=1,stars=[];const TAU=Math.PI*2;
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2);w=window.innerWidth;h=window.innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:170},()=>({x:Math.random(),y:Math.random(),r:.5+Math.random()*1.8,a:.2+Math.random()*.75,p:Math.random()*TAU, pink:Math.random()<.48}));}
+window.addEventListener('resize',resize,{passive:true});resize();
+function heartPath(cx,cy,size){const p=new Path2D();for(let i=0;i<=240;i++){const a=TAU*i/240;const x=16*Math.pow(Math.sin(a),3);const y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);const px=cx+x*size,py=cy-y*size;if(i===0)p.moveTo(px,py);else p.lineTo(px,py);}p.closePath();return p;}
+function glowStroke(path,color,width,blur){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke(path);ctx.restore();}
+function drawGrid(t){ctx.fillStyle='#080311';ctx.fillRect(0,0,w,h);const unit=Math.max(24,Math.min(38,w/14));ctx.save();ctx.strokeStyle='rgba(133,42,180,.16)';ctx.lineWidth=1;for(let x=(w%unit)/2;x<w;x+=unit){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}for(let y=(h%unit)/2;y<h;y+=unit){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}ctx.restore();}
+function drawStars(t){for(const s of stars){const alpha=s.a*(.45+.55*(.5+.5*Math.sin(t*.0018+s.p)));ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,TAU);ctx.fillStyle=s.pink?`rgba(255,73,174,${alpha})`:`rgba(69,213,255,${alpha})`;ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=7;ctx.fill();}ctx.shadowBlur=0;}
+function ecgY(x,phase){const u=((x/w*3.3+phase)%1+1)%1;const g=(c,s,a)=>a*Math.exp(-Math.pow((u-c)/s,2));return g(.16,.035,7)+g(.34,.012,-13)+g(.375,.009,47)+g(.405,.012,-18)+g(.66,.06,12);}
+function drawECG(t,cy){const phase=(t*.00022)%1;const step=2;let pts=[];for(let x=0;x<=w+step;x+=step){pts.push([x,cy-ecgY(x,phase)]);}for(let i=0;i<pts.length-1;i++){const hue=185+75*(i/(pts.length-1));ctx.beginPath();ctx.moveTo(pts[i][0],pts[i][1]);ctx.lineTo(pts[i+1][0],pts[i+1][1]);ctx.strokeStyle=`hsla(${hue},100%,65%,.95)`;ctx.lineWidth=2.2;ctx.shadowColor=`hsl(${hue},100%,60%)`;ctx.shadowBlur=10;ctx.stroke();}ctx.shadowBlur=0;}
+function drawHeart(t,cx,cy){const elapsed=Math.max(0,(t-startTime)/1000);const appear=Math.min(1,elapsed/2.8);const ease=1-Math.pow(1-appear,3);const beat=1+.045*Math.pow(Math.max(0,Math.sin((t-startTime-2800)*.0032)),8)+.018*Math.sin((t-startTime)*.006);const size=Math.min(w*.0125,h*.0069)*ease*beat;
+if(size<=0)return;
+// soft aura behind the heart
+const aura=ctx.createRadialGradient(cx,cy,1,cx,cy,Math.max(30,size*31));aura.addColorStop(0,'rgba(255,26,111,.34)');aura.addColorStop(.45,'rgba(255,20,115,.13)');aura.addColorStop(1,'rgba(255,0,100,0)');ctx.fillStyle=aura;ctx.fillRect(cx-size*34,cy-size*34,size*68,size*68);
+// layered neon outlines
+for(let i=9;i>=1;i--){const p=heartPath(cx,cy,size*(1+i*.035));glowStroke(p,`rgba(255,${Math.round(24+i*7)},${Math.round(100+i*8)},${.12+i*.045})`,1.2+i*.12,7+i*3);}
+const p=heartPath(cx,cy,size);ctx.save();const grad=ctx.createRadialGradient(cx-size*3,cy-size*5,1,cx,cy,size*20);grad.addColorStop(0,'#ffb3d2');grad.addColorStop(.24,'#ff4b91');grad.addColorStop(.66,'#ff176d');grad.addColorStop(1,'#a80051');ctx.fillStyle=grad;ctx.shadowColor='#ff176d';ctx.shadowBlur=28;ctx.fill(p);ctx.restore();
+// bright inner contour
+const inner=heartPath(cx,cy,size*.83);glowStroke(inner,'rgba(255,190,220,.95)',1.5,9);
+}
+let startTime=0, running=false;
+function frame(t){if(!running)return;if(!startTime)startTime=t;drawGrid(t);drawStars(t);const centerY=h*.49;drawECG(t,centerY);drawHeart(t,w*.5,centerY);requestAnimationFrame(frame);}
+// Keep a still background until the user taps the start button.
+drawGrid(0);drawStars(0);
+document.getElementById('startBtn').addEventListener('click',()=>{if(running)return;running=true;startTime=0;document.getElementById('startScreen').classList.add('hidden');requestAnimationFrame(frame);},{passive:true});
+})();
+</script>
+</body>
+</html>
